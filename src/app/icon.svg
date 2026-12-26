@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="14" fill="#173D32"/>
+  <g fill="none" stroke="#C6A46C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Crossed knife -->
+    <path d="M44 18 L20 46"/>
+    <path d="M44 18 C46 22 44 28 38 32"/>
+    <!-- Crossed fork -->
+    <path d="M20 18 L44 46"/>
+    <path d="M20 18 L26 24"/>
+    <path d="M24 14 L29 19"/>
+    <path d="M16 22 L21 27"/>
+    <path d="M20 26 C23 29 28 28 30 24"/>
+  </g>
+</svg>
