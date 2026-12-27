@@ -1,18 +1,57 @@
 import { authClient } from "@/lib/auth-client";
 import type { ApiResponse } from "@/types";
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+export const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
+).replace(/\/+$/, "");
+
+let cachedToken: string | null = null;
+let cachedTokenExpiry = 0;
+
+export function clearCachedToken(): void {
+  cachedToken = null;
+  cachedTokenExpiry = 0;
+}
 
 async function getBearerToken(): Promise<string | null> {
   if (typeof window === "undefined") return null;
+
+  // Reuse cached JWT for 45s to avoid hammering /api/auth/token on parallel dashboard calls
+  if (cachedToken && Date.now() < cachedTokenExpiry) {
+    return cachedToken;
+  }
+
   try {
-    const res = await authClient.token();
-    if (res?.data?.token) {
-      return res.data.token;
+    // 1. Direct same-origin fetch guarantees session cookies are included
+    const res = await fetch("/api/auth/token", {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    });
+
+    if (res.ok) {
+      const data = (await res.json()) as { token?: string };
+      if (data?.token) {
+        cachedToken = data.token;
+        cachedTokenExpiry = Date.now() + 45_000;
+        return data.token;
+      }
+    } else {
+      const errBody = await res.text().catch(() => "");
+      console.error("[CaterPro API] /api/auth/token failed:", res.status, errBody);
     }
+
+    // 2. Fallback to BetterAuth client helper
+    const clientRes = await authClient.token();
+    if (clientRes?.data?.token) {
+      cachedToken = clientRes.data.token;
+      cachedTokenExpiry = Date.now() + 45_000;
+      return clientRes.data.token;
+    }
+
     return null;
-  } catch {
+  } catch (err) {
+    console.error("[CaterPro API] Failed to obtain JWT token:", err);
     return null;
   }
 }
@@ -55,6 +94,9 @@ export async function apiRequest<T>(
   const payload = (await response.json().catch(() => null)) as ApiResponse<T> | null;
 
   if (!response.ok || !payload?.success) {
+    if (response.status === 401 && auth) {
+      clearCachedToken();
+    }
     throw new ApiClientError(
       payload?.error?.message || `Request failed (${response.status})`,
       response.status,
